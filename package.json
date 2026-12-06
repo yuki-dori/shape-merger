@@ -1,0 +1,37 @@
+{
+  "name": "shape-merger",
+  "productName": "Shape Merger",
+  "version": "1.0.0",
+  "description": "Merge Second Life shape files by copying chosen sliders from one shape into another.",
+  "author": "Yuki",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.yuki.shapemerger",
+    "productName": "Shape Merger",
+    "files": [
+      "main.js",
+      "index.html",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

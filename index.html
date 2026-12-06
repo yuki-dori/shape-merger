@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shape Merger by Yuki</title>
+<style>
+:root{
+  --bg:#f6f7f9;--fg:#1d2330;--muted:#5d6675;--card:#ffffff;--panel:#f1f3f7;--line:#d9dde5;
+  --accent:#2f6fdd;--warn:#a86412;--bad:#c53030;
+  --take-bg:#dcf5e3;--take-fg:#14672f;--skip-bg:#fde2e2;--skip-fg:#9b1c1c;
+  --badge-bg:#c9f0d4;--badge-fg:#0b3b1a;--line-strong:#8a93a3;
+  color-scheme:light
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#15181e;--fg:#e6e9ef;--muted:#9aa3b2;--card:#1d222b;--panel:#242a35;--line:#333b48;
+    --accent:#6aa0ff;--warn:#e0a84a;--bad:#ff7b7b;
+    --take-bg:#1d3d28;--take-fg:#9be4b0;--skip-bg:#4a1f24;--skip-fg:#ffb4b4;
+    --line-strong:#5a6372;
+    color-scheme:dark
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding-bottom:84px}
+header{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+h1{font-size:17px;margin:0;font-weight:600}
+main{max-width:1080px;margin:0 auto;padding:18px 20px}
+
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card.s2{border-color:var(--accent)}
+.ttl{font-size:16px;font-weight:600}
+.desc{color:var(--muted);font-size:13px;margin:2px 0 10px}
+.card input[type=file]{width:100%}
+.card .name{margin-top:8px;font-size:13px;color:var(--muted);word-break:break-all}
+.card .name.ok{color:var(--fg)}
+
+.settings{margin-bottom:12px;font-size:14px;color:var(--muted)}
+.settings summary{cursor:pointer;padding:4px 0}
+.settings .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:6px;color:var(--fg)}
+.settings input[type=file]{margin-top:6px}
+
+.status{color:var(--muted);font-size:13px;min-height:18px;margin:4px 0 8px}
+.status.warn{color:var(--warn)}
+.status.error{color:var(--bad)}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px;align-items:center}
+.toolbar .spacer{flex:1}
+button{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.check{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px}
+
+/* Larger, styled checkboxes */
+input[type=checkbox]{
+  appearance:none;-webkit-appearance:none;
+  width:20px;height:20px;flex:none;margin:0;
+  border:2px solid var(--line-strong);border-radius:6px;
+  background:var(--card);cursor:pointer;
+  display:inline-grid;place-content:center;
+  transition:background .12s,border-color .12s
+}
+input[type=checkbox]:hover{border-color:var(--accent)}
+input[type=checkbox]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=checkbox]:checked,input[type=checkbox]:indeterminate{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked::after{
+  content:"";width:6px;height:11px;
+  border:solid #fff;border-width:0 2.5px 2.5px 0;
+  transform:rotate(45deg) translate(-1px,-1px)
+}
+input[type=checkbox]:indeterminate::after{content:"";width:10px;height:2.5px;background:#fff;border-radius:2px}
+
+/* Diff table: name | Shape 1 | Shape 2 | Result */
+.tr{display:grid;grid-template-columns:minmax(190px,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:6px 12px}
+.colhead{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.03em;padding:6px 12px}
+.colhead .c1,.colhead .c2,.colhead .cr{text-align:right}
+.group{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden}
+.group.whole{border-color:var(--take-fg)}
+.ghead{background:var(--panel);padding:8px 12px}
+.group.whole .ghead{background:var(--take-bg)}
+.gcenter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.gcenter label{cursor:pointer;font-weight:600}
+.gcount{color:var(--muted);font-size:13px}
+.badge{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--badge-bg);color:var(--badge-fg);white-space:nowrap;justify-self:end}
+.chev{border:none;background:none;padding:0;color:var(--fg);width:28px;height:28px;display:inline-grid;place-items:center;border-radius:6px;cursor:pointer;flex:none}
+.chev:hover{background:var(--line)}
+.chev svg{transition:transform .15s ease}
+.chev[aria-expanded="true"] svg{transform:rotate(90deg)}
+.row{border-top:1px solid var(--line)}
+.row.same .v{opacity:.5}
+.rowcb{display:flex;align-items:center;gap:8px;min-width:0}
+.name-cell{min-width:0}
+.name-cell .sub{color:var(--muted);font-size:12px}
+.tag{font-size:11px;color:var(--warn);margin-left:6px}
+.v{font-variant-numeric:tabular-nums;padding:3px 8px;border-radius:5px;min-height:24px;display:flex;align-items:center;justify-content:flex-end;color:var(--muted)}
+.v.take{background:var(--take-bg);color:var(--take-fg);font-weight:600}
+.v.skip{background:var(--skip-bg);color:var(--skip-fg);text-decoration:line-through}
+.v.res{color:var(--fg);font-weight:600;gap:6px}
+.src{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.row.selected .rowcb .name-cell div:first-child{font-weight:600}
+.hint{color:var(--muted);font-size:13px;padding:12px 0}
+
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 20px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#count{color:var(--muted);font-size:14px}
+
+@media (max-width:640px){
+  .pair{grid-template-columns:1fr}
+  .tr{grid-template-columns:minmax(140px,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px;padding:6px 8px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Shape Merger (female) <span style="font-weight:400;color:var(--muted);font-size:14px">by Yuki</span></h1>
+</header>
+
+<main>
+  <section class="pair">
+    <div class="card">
+      <div class="ttl">Shape 1</div>
+      <div class="desc">Keeps everything you don't select. The result is saved based on this shape.</div>
+      <input type="file" id="f_s1" accept=".xml">
+      <div class="name" id="n_s1">No file loaded</div>
+    </div>
+    <div class="card s2">
+      <div class="ttl">Shape 2</div>
+      <div class="desc">Each selected slider takes its value from this shape.</div>
+      <input type="file" id="f_s2" accept=".xml">
+      <div class="name" id="n_s2">No file loaded</div>
+    </div>
+  </section>
+
+  <details class="settings">
+    <summary>Settings</summary>
+    <div class="box">
+      <div><strong>Slider groups file</strong> (avatar_lad.xml)</div>
+      <div class="hint" style="padding:4px 0">Using the built-in Firestorm groups. Load a different avatar_lad.xml only if your viewer's groups differ.</div>
+      <input type="file" id="f_tmpl" accept=".xml">
+      <div class="name" id="n_tmpl">Built-in groups in use</div>
+      <div style="margin-top:8px"><button id="reset_tmpl">Use built-in groups</button></div>
+    </div>
+  </details>
+
+  <div class="status" id="status"></div>
+
+  <div class="toolbar">
+    <button id="p_head">Select head</button>
+    <button id="p_body">Select body</button>
+    <button id="p_all">Select all</button>
+    <button id="p_none">Select none</button>
+    <span class="spacer"></span>
+    <label class="check"><input type="checkbox" id="diff_only"> Only show differences</label>
+    <button id="expand_all">Expand all</button>
+    <button id="collapse_all">Collapse all</button>
+  </div>
+
+  <div class="tr colhead">
+    <span>Slider (tick = take from Shape 2)</span>
+    <span class="c1" id="h_s1">Shape 1</span>
+    <span class="c2" id="h_s2">Shape 2</span>
+    <span class="cr">Result</span>
+  </div>
+  <div id="groups"></div>
+</main>
+
+<div id="bar">
+  <div id="count">0 from Shape 2</div>
+  <button class="primary" id="save" disabled>Download merged shape</button>
+</div>
+
+<script>
+// Built-in slider id -> panel group, from Firestorm avatar_lad.xml. null = no panel.
+const DEFS = {"32":null,"33":"shape_body","34":"shape_body","36":"shape_torso","37":"shape_legs","842":"shape_legs","38":"shape_torso","195":"shape_eyes","661":"shape_eyes","772":"shape_eyes","768":"shape_eyes","655":"shape_head","675":"shape_torso","683":"shape_torso","689":"shape_eyes","692":"shape_legs","693":"shape_torso","756":"shape_torso","11001":"shape_body","5":"shape_chin","12":"shape_chin","13":"shape_chin","22":"shape_ears","26":"driven","28":"driven","29":"driven","30":"driven","186":"shape_head","187":"shape_head","188":null,"189":null,"194":"shape_eyes","633":"shape_body","630":null,"631":null,"657":"shape_mouth","658":"shape_mouth","797":"shape_mouth","798":"shape_mouth","660":"shape_head","770":"shape_head","664":"shape_eyes","686":"shape_eyes","767":"shape_eyes","40":"driven","518":"shape_eyes","104":"driven","626":"shape_torso","627":"shape_torso","843":"shape_torso","106":"shape_torso","107":"shape_torso","648":"shape_torso","677":"shape_torso","634":"shape_body","507":"shape_torso","855":"driven","684":"shape_torso","685":"shape_torso","100":"driven","156":"driven","151":"shape_legs","794":"shape_legs","152":"shape_legs","651":"shape_legs","853":null,"515":"shape_legs","635":"shape_body","854":"driven","153":"driven","679":"shape_eyes","687":"shape_eyes","694":"shape_eyes","695":"shape_eyes","680":null,"688":null,"681":"shape_eyes","691":"shape_eyes","2":"shape_nose","4":"shape_nose","517":"shape_nose","20":"shape_nose","656":"shape_nose","653":"shape_mouth","506":"shape_mouth","764":"shape_mouth","25":"shape_mouth","663":"shape_mouth","35":"shape_ears","15":"shape_ears","796":"shape_ears","185":"shape_chin","760":"shape_chin","665":"shape_chin","6":"shape_nose","7":"shape_chin","8":"shape_chin","24":"shape_eyes","650":"shape_eyes","880":"shape_eyes","21":"shape_eyes","23":"shape_eyes","765":"shape_eyes","1":"shape_head","11":"shape_nose","758":"shape_nose","27":"shape_nose","759":"shape_nose","10":"shape_head","17":"shape_chin","18":"shape_head","14":"shape_head","19":"shape_nose","505":"shape_mouth","799":"shape_mouth","155":"shape_mouth","196":"shape_eyes","769":"shape_eyes","193":"shape_head","157":"shape_torso","637":"shape_body","105":"shape_torso","629":"shape_head","646":"shape_head","647":"shape_head","649":"shape_torso","678":"shape_torso","652":"shape_legs","80":"dummy","659":"shape_mouth","662":"shape_head","773":"shape_head","682":"shape_head","690":"shape_eyes","795":"shape_legs","879":"shape_legs","841":"shape_legs","753":"shape_legs","676":"shape_torso","1103":null,"1104":null,"1105":null};
+
+const GROUP_ORDER = ["shape_body","shape_torso","shape_legs","shape_head","shape_eyes","shape_nose","shape_mouth","shape_chin","shape_ears","other"];
+const GROUP_NAMES = {
+  shape_body:"Body", shape_torso:"Torso", shape_legs:"Legs",
+  shape_head:"Head", shape_eyes:"Eyes", shape_nose:"Nose",
+  shape_mouth:"Mouth", shape_chin:"Chin", shape_ears:"Ears",
+  other:"Other"
+};
+const HEAD_GROUPS = ["shape_head","shape_eyes","shape_nose","shape_mouth","shape_chin","shape_ears"];
+const BODY_GROUPS = ["shape_body","shape_torso","shape_legs"];
+const SKIP_GROUPS = ["driven","dummy"];
+const EXCLUDED_IDS = new Set(["80"]);   // "male" switch: always comes from Shape 1
+
+const state = {
+  s1: null,                               // {name, text, params}
+  s2: null,
+  groups: new Map(Object.entries(DEFS)),  // active id -> group
+  sliders: [],
+  selected: new Set(),                    // ids taken from Shape 2
+  collapsed: new Set()
+};
+
+function el(tag, attrs = {}, children = []) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else n.setAttribute(k, v);
+  }
+  for (const c of children) {
+    if (c == null) continue;
+    n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return n;
+}
+
+function parseXml(text) {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.querySelector("parsererror")) throw new Error("File is not valid XML.");
+  return doc;
+}
+
+function shapeParams(doc) {
+  const m = new Map();
+  for (const p of doc.getElementsByTagName("param")) {
+    const id = p.getAttribute("id");
+    if (id && !m.has(id)) m.set(id, p);
+  }
+  return m;
+}
+
+function groupsFromTemplate(doc) {
+  const m = new Map();
+  for (const p of doc.getElementsByTagName("param")) {
+    if (p.getAttribute("wearable") !== "shape") continue;
+    const id = p.getAttribute("id");
+    const eg = p.getAttribute("edit_group") || null;
+    if (m.has(id) && m.get(id)) continue;
+    m.set(id, eg);
+  }
+  return m;
+}
+
+function num(v) { const n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function fmt(v) { const n = parseFloat(v); return isNaN(n) ? String(v) : n.toFixed(3); }
+
+function buildSliders() {
+  const out = [];
+  for (const [id, p1] of state.s1.params) {
+    if (EXCLUDED_IDS.has(id)) continue;
+    const p2 = state.s2.params.get(id);
+    if (!p2) continue;
+    let g = state.groups.get(id) || "other";
+    if (SKIP_GROUPS.includes(g)) continue;
+    if (!GROUP_ORDER.includes(g)) g = "other";
+    const v1 = p1.getAttribute("value");
+    const v2 = p2.getAttribute("value");
+    out.push({
+      id,
+      name: p1.getAttribute("display") || p1.getAttribute("name") || id,
+      group: g,
+      skeleton: p1.getAttribute("type") === "param_skeleton",
+      v1, v2,
+      changed: Math.abs(num(v1) - num(v2)) > 1e-6
+    });
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
+
+function setStatus(msg, kind = "") {
+  const s = document.getElementById("status");
+  s.textContent = msg;
+  s.className = "status" + (kind ? " " + kind : "");
+}
+
+function rebuild() {
+  if (!state.s1 || !state.s2) {
+    state.sliders = [];
+    setStatus(state.s1 || state.s2 ? "Load the second shape to compare." : "");
+    render(); updateFooter();
+    return;
+  }
+  state.sliders = buildSliders();
+  const ids = new Set(state.sliders.map(s => s.id));
+  state.selected = new Set([...state.selected].filter(id => ids.has(id)));
+
+  document.getElementById("h_s1").textContent = "Shape 1: " + state.s1.name;
+  document.getElementById("h_s2").textContent = "Shape 2: " + state.s2.name;
+
+  const warnings = [];
+  if (num(state.s1.params.get("80")?.getAttribute("value")) > 0.5) warnings.push("Shape 1 looks male. This tool is female-only for now.");
+  if (num(state.s2.params.get("80")?.getAttribute("value")) > 0.5) warnings.push("Shape 2 looks male. This tool is female-only for now.");
+  if (warnings.length) setStatus(warnings.join(" "), "warn");
+  else setStatus(`${state.sliders.length} sliders in common. ${state.sliders.filter(s => s.changed).length} have different values.`);
+
+  render(); updateFooter();
+}
+
+function setSelected(list, on) {
+  for (const s of list) on ? state.selected.add(s.id) : state.selected.delete(s.id);
+}
+
+// Value that will be saved for a slider
+function resultOf(s) {
+  return state.selected.has(s.id) ? { v: s.v2, src: "2" } : { v: s.v1, src: "1" };
+}
+
+function render() {
+  const root = document.getElementById("groups");
+  root.textContent = "";
+  if (!state.sliders.length) {
+    root.append(el("div", { class: "hint" }, ["Load both shapes to see the groups side by side."]));
+    return;
+  }
+  const diffOnly = document.getElementById("diff_only").checked;
+  const byGroup = new Map();
+  for (const s of state.sliders) {
+    if (!byGroup.has(s.group)) byGroup.set(s.group, []);
+    byGroup.get(s.group).push(s);
+  }
+
+  for (const g of GROUP_ORDER) {
+    const list = byGroup.get(g);
+    if (!list) continue;
+    const nSel = list.filter(s => state.selected.has(s.id)).length;
+    const nDiff = list.filter(s => s.changed).length;
+    const whole = nSel === list.length;
+    const collapsed = state.collapsed.has(g);
+    const label = GROUP_NAMES[g] || g;
+
+    const cb = el("input", { type: "checkbox", id: "g_" + g });
+    cb.checked = whole;
+    cb.indeterminate = nSel > 0 && !whole;
+    cb.addEventListener("change", () => { setSelected(list, cb.checked); render(); updateFooter(); });
+
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("width", "14");
+    svg.setAttribute("height", "14");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", "M6 3 L11 8 L6 13");
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "2.2");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(path);
+    const chev = el("button", {
+      class: "chev",
+      "aria-expanded": String(!collapsed),
+      "aria-label": (collapsed ? "Expand " : "Collapse ") + label
+    }, [svg]);
+    chev.addEventListener("click", () => {
+      collapsed ? state.collapsed.delete(g) : state.collapsed.add(g);
+      render();
+    });
+
+    const centerKids = [
+      chev,
+      cb,
+      el("label", { for: "g_" + g }, [label]),
+      el("span", { class: "gcount" }, [`${nSel}/${list.length} from Shape 2 · ${nDiff} differ`])
+    ];
+    const badge = whole && nSel > 0 ? el("span", { class: "badge" }, ["Whole group from Shape 2"]) : null;
+
+    const block = el("div", { class: "group" + (whole && nSel > 0 ? " whole" : "") });
+    block.append(el("div", { class: "tr ghead" }, [
+      el("div", { class: "gcenter" }, centerKids),
+      el("span"), el("span"), badge
+    ]));
+
+    if (!collapsed) {
+      for (const s of list) {
+        if (diffOnly && !s.changed) continue;
+        const selected = state.selected.has(s.id);
+        const rcb = el("input", { type: "checkbox" });
+        rcb.checked = selected;
+        rcb.addEventListener("change", () => {
+          rcb.checked ? state.selected.add(s.id) : state.selected.delete(s.id);
+          render(); updateFooter();
+        });
+
+        const r = resultOf(s);
+        // Shape 1 and Shape 2 cells: the one being used is green, the other is struck through
+        let c1 = "v", c2 = "v";
+        if (s.changed) {
+          if (selected) { c1 = "v skip"; c2 = "v take"; }
+          else          { c1 = "v take"; c2 = "v skip"; }
+        }
+        const rowCls = "tr row" + (s.changed ? "" : " same") + (selected ? " selected" : "");
+
+        block.append(el("div", { class: rowCls }, [
+          el("div", { class: "rowcb" }, [
+            rcb,
+            el("div", { class: "name-cell" }, [
+              el("div", {}, [s.name, s.skeleton ? el("span", { class: "tag" }, ["moves bones"]) : null]),
+              el("div", { class: "sub" }, ["id " + s.id + (s.changed ? "" : " · same value")])
+            ])
+          ]),
+          el("div", { class: c1 }, [fmt(s.v1)]),
+          el("div", { class: c2 }, [fmt(s.v2)]),
+          el("div", { class: "v res" }, [fmt(r.v), el("span", { class: "src" }, [r.src])])
+        ]));
+      }
+    }
+    root.append(block);
+  }
+}
+
+function updateFooter() {
+  const n = state.selected.size;
+  const diff = state.sliders.filter(s => state.selected.has(s.id) && s.changed).length;
+  document.getElementById("count").textContent = `${n} from Shape 2 · ${diff} will change`;
+  document.getElementById("save").disabled = !(state.s1 && state.s2);
+}
+
+function selectPreset(groups) {
+  for (const s of state.sliders) if (groups.includes(s.group)) state.selected.add(s.id);
+  render(); updateFooter();
+}
+
+function download() {
+  const doc = parseXml(state.s1.text);
+  const map = shapeParams(doc);
+  let applied = 0;
+  for (const id of state.selected) {
+    const p1 = map.get(id);
+    const p2 = state.s2.params.get(id);
+    if (!p1 || !p2) continue;
+    p1.setAttribute("value", p2.getAttribute("value"));
+    if (p2.hasAttribute("u8")) p1.setAttribute("u8", p2.getAttribute("u8"));
+    applied++;
+  }
+  const arch = doc.getElementsByTagName("archetype")[0];
+  if (arch) arch.setAttribute("name", "Merged Shape");
+
+  let text = new XMLSerializer().serializeToString(doc);
+  if (!text.startsWith("<?xml")) text = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + text;
+
+  const fileName = state.s1.name.replace(/\.xml$/i, "") + "_merged.xml";
+  const blob = new Blob([text], { type: "application/xml" });
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: fileName });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus(`Downloaded ${fileName} with ${applied} sliders from Shape 2.`);
+}
+
+function bindShape(inputId, nameId, key) {
+  document.getElementById(inputId).addEventListener("change", async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const text = await f.text();
+      const doc = parseXml(text);
+      state[key] = { name: f.name, text, params: shapeParams(doc) };
+      const nameEl = document.getElementById(nameId);
+      nameEl.textContent = f.name + " (loaded)";
+      nameEl.classList.add("ok");
+      rebuild();
+    } catch (err) {
+      setStatus(`Could not read ${f.name}: ${err.message}`, "error");
+    }
+  });
+}
+
+document.getElementById("f_tmpl").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const doc = parseXml(await f.text());
+    state.groups = groupsFromTemplate(doc);
+    document.getElementById("n_tmpl").textContent = f.name + " in use";
+    rebuild();
+  } catch (err) {
+    setStatus(`Could not read ${f.name}: ${err.message}`, "error");
+  }
+});
+
+document.getElementById("reset_tmpl").addEventListener("click", () => {
+  state.groups = new Map(Object.entries(DEFS));
+  document.getElementById("f_tmpl").value = "";
+  document.getElementById("n_tmpl").textContent = "Built-in groups in use";
+  rebuild();
+});
+
+bindShape("f_s1", "n_s1", "s1");
+bindShape("f_s2", "n_s2", "s2");
+
+document.getElementById("p_head").addEventListener("click", () => selectPreset(HEAD_GROUPS));
+document.getElementById("p_body").addEventListener("click", () => selectPreset(BODY_GROUPS));
+document.getElementById("p_all").addEventListener("click", () => { setSelected(state.sliders, true); render(); updateFooter(); });
+document.getElementById("p_none").addEventListener("click", () => { state.selected.clear(); render(); updateFooter(); });
+document.getElementById("diff_only").addEventListener("change", render);
+document.getElementById("expand_all").addEventListener("click", () => { state.collapsed.clear(); render(); });
+document.getElementById("collapse_all").addEventListener("click", () => { GROUP_ORDER.forEach(g => state.collapsed.add(g)); render(); });
+document.getElementById("save").addEventListener("click", download);
+
+render();
+updateFooter();
+</script>
+</body>
+</html>
