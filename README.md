@@ -6,6 +6,9 @@ from Shape 2 and keep the rest from Shape 1. Works with Firestorm and Aurora exp
 Everything runs on your PC. The app blocks all network access and only reads the two
 shape files you open and writes the merged file you download.
 
+You can use the webtool: https://yuki-dori.github.io/shape-merger/
+Or use the windows apps as described below.
+
 ## Get the Windows app (no local build needed)
 
 1. Create a free GitHub account and a new repository.
