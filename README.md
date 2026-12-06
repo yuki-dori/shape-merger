@@ -7,6 +7,7 @@ Everything runs on your PC. The app blocks all network access and only reads the
 shape files you open and writes the merged file you download.
 
 You can use the webtool: https://yuki-dori.github.io/shape-merger/
+
 Or use the windows apps as described below.
 
 ## Get the Windows app (no local build needed)
